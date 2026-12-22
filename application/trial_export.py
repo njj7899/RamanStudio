@@ -77,7 +77,7 @@ class Snapshot:
                     writer.writerows(zip_longest(*arrays, fillvalue=""))
             if image is not None and not image.save(str(stage/"plot.png"), "PNG"):
                 raise OSError("無法寫入 PNG")
-            meta = dict(version="RamanStudio 0.1.0", mode=self.mode, display_unit=self.unit,
+            meta = dict(version="RamanStudio 0.1.1", mode=self.mode, display_unit=self.unit,
                         plot_xy=self.bounds, csv_range=("view" if cropped else "full") if data else None,
                         samples=[dict(id=t.number, name=t.name, source=t.source, color=t.color,
                                       asls=asdict(t.preview.recipe),
@@ -90,7 +90,7 @@ class Snapshot:
                         raise OSError("無法寫入 "+filename)
                 meta["original"]=dict(unit="counts",range="full",sources=roots)
             if self.context is not None:
-                meta.update(version="RamanStudio 0.1.0", context=self.context)
+                meta.update(version="RamanStudio 0.1.1", context=self.context)
                 for sample,t in zip(meta["samples"],self.traces):
                     sample["details"]=t.details
                     if t.details and "annotations" in t.details:

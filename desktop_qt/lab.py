@@ -30,7 +30,7 @@ from .selection import Selection
 class Lab(Selection,Notebook,Annotations,Library,Comparison,Spectra):
     def __init__(self,root=None):
         super().__init__(root)
-        self.edition.setText("V0.1.0 測試版")
+        self.edition.setText("V0.1.1 測試版")
         from .preferences import load,configure
         self.preferences=load(self)
         self.autosave.setInterval(self.preferences["delay"])

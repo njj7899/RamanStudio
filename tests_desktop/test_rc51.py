@@ -24,7 +24,7 @@ def test_channel(viewer):
     assert not enabled(viewer)
     def release(v):
         return dict(tag_name=v,assets=[dict(state="uploaded",name=f"RamanStudio-{v}-Windows-x64.zip")])
-    item=release("v0.1.1")
+    item=release("v0.1.2")
     assert candidate([item,release("v0.10.1"),release("v0.9.2")])=="v0.10.1"
     for bad in (dict(item,draft=True),dict(item,prerelease=True),dict(item,assets=[]),release("v0.1.0"),release("studio-v6.0.0"),dict(item,tag_name="v9.0.0")):
         assert candidate([bad]) is None

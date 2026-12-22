@@ -161,6 +161,19 @@ def main():
         QTimer.singleShot(1800,lambda:check(w,False))
     w.catalog.show_tree()
     w.show()
+    token=os.environ.pop("RAMAN_UPDATE_EVENT","")
+    if token and sys.platform=="win32":
+        from core.version import APP_VERSION_TAG
+        import ctypes,re
+        if re.fullmatch("RamanStudioUpdate-[0-9a-f]{32}-"+re.escape(APP_VERSION_TAG),token):
+            def signal_ready():
+                kernel=ctypes.WinDLL("kernel32")
+                kernel.OpenEventW.restype=ctypes.c_void_p
+                handle=kernel.OpenEventW(2,False,ctypes.c_wchar_p(token))
+                if handle:
+                    kernel.SetEvent(ctypes.c_void_p(handle))
+                    kernel.CloseHandle(ctypes.c_void_p(handle))
+            QTimer.singleShot(250,signal_ready)
     if paths:
         if len(paths)==1 and Path(paths[0]).suffix.lower()==".raman":
             QTimer.singleShot(0,lambda:w.guard(lambda:w.open_path(Path(paths[0]))))

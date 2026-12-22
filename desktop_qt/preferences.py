@@ -41,6 +41,7 @@ def configure(w):
     if w.pending or w.job or w.writing:
         raise ValueError("請等候目前工作完成")
     d=QDialog(w)
+    d.setObjectName("ramanSettings")
     d.setWindowTitle("設定")
     layout=QVBoxLayout(d)
     scope=QComboBox()
@@ -72,7 +73,7 @@ def configure(w):
     populate(w.preferences)
     from .updates import enabled
     from PySide6.QtWidgets import QCheckBox
-    start=QCheckBox("啟動時向 GitHub 檢查正式版更新（本機設定，不自動安裝）")
+    start=QCheckBox("啟動時向 GitHub 檢查正式版更新（預設關閉，安裝前會詢問）")
     start.setChecked(enabled(w))
     layout.addWidget(start)
     from .updates import check

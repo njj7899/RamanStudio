@@ -16,7 +16,7 @@ def test_check_settings(viewer,monkeypatch):
         def error(self):
             return QNetworkReply.NoError
         def readAll(self):
-            return json.dumps([dict(tag_name="v0.1.0",assets=[dict(name="RamanStudio-v0.1.0-Windows-x64.zip",state="uploaded")])]).encode()
+            return json.dumps([dict(tag_name="v0.1.1",assets=[dict(name="RamanStudio-v0.1.1-Windows-x64.zip",state="uploaded")])]).encode()
     class Feed:
         def get(self,req):
             calls.append(req.url().toString())
@@ -41,7 +41,45 @@ def test_check_settings(viewer,monkeypatch):
     cycle(False,True,False)
     assert not enabled(w)
     cycle(False,True,True,True)
-    assert enabled(w) and len(messages)==1 and "沒有較新" in messages[0]
+    assert enabled(w) and len(messages)==1 and messages[0]=="已是最新版本 v0.1.1"
     cycle(True,False,True)
     assert not enabled(w)
     assert calls==["https://api.github.com/repos/njj7899/RamanStudio/releases?per_page=100"]
+
+
+def test_install_consent(viewer,monkeypatch):
+    import sys
+    from desktop_qt import updater,updates
+    from PySide6.QtTest import QTest
+    w=viewer
+    calls=[]
+    class Response(QObject):
+        finished=Signal()
+        def error(self):
+            return QNetworkReply.NoError
+        def readAll(self):
+            return json.dumps([dict(tag_name="v0.2.0",assets=[dict(
+                name="RamanStudio-v0.2.0-Windows-x64.zip",state="uploaded")])]).encode()
+    class Feed:
+        def get(self,req):
+            response=Response(w)
+            QTimer.singleShot(0,response.finished.emit)
+            return response
+    w.update_manager=Feed()
+    monkeypatch.setattr(sys,"frozen",True,raising=False)
+    monkeypatch.setattr(updater,"install",lambda window,tag,asset:calls.append(tag))
+    for answer in (QMessageBox.No,QMessageBox.Yes):
+        def click():
+            d=QApplication.activeModalWidget()
+            assert d.defaultButton()==d.button(QMessageBox.No)
+            d.button(answer).click()
+        def start():
+            d=QApplication.activeModalWidget()
+            next(x for x in d.findChildren(QPushButton) if x.text()=="立即檢查更新").click()
+            QTimer.singleShot(60,click)
+            if answer==QMessageBox.No:
+                QTimer.singleShot(120,d.reject)
+        QTimer.singleShot(30,start)
+        configure(w)
+        QTest.qWait(50)
+        assert calls==([] if answer==QMessageBox.No else ["v0.2.0"])

@@ -1,11 +1,13 @@
-"""Read only the official Studio release feed. Do not run downloaded code."""
+"""Check official Windows releases and obtain explicit install consent."""
+import sys
+from core.version import APP_VERSION, APP_VERSION_TAG
 import json
 import re
 
 REPO="njj7899/RamanStudio"
-CURRENT=(0,1,0,1,0)
+CURRENT=(*map(int, APP_VERSION.split(".")),1,0)
 
-def candidate(data):
+def packages(data):
     if not isinstance(data,list):
         raise ValueError("無法辨識版本清單")
     found=[]
@@ -17,11 +19,16 @@ def candidate(data):
         if not match:
             continue
         version=(*map(int,match.groups()),1,0)
-        if version>CURRENT and any(isinstance(a,dict) and re.fullmatch(
-                re.escape(f"RamanStudio-{tag}-Windows-x64.zip"),str(a.get("name"))) and a.get("state")=="uploaded"
-                for a in release.get("assets") or []):
-            found.append((version,tag))
-    return max(found)[1] if found else None
+        for asset in release.get("assets") or []:
+            if (isinstance(asset,dict) and asset.get("state")=="uploaded"
+                    and asset.get("name")==f"RamanStudio-{tag}-Windows-x64.zip"):
+                found.append((version,tag,release,asset))
+                break
+    return sorted(found,key=lambda row:row[0])
+
+def candidate(data):
+    found=packages(data)
+    return found[-1][1] if found and found[-1][0]>CURRENT else None
 
 def enabled(w):
     return (w.root/"check-at-start").is_file()
@@ -38,7 +45,7 @@ def check(w,manual=True):
         w.update_manager=QNetworkAccessManager(w)
     req=QNetworkRequest(QUrl(f"https://api.github.com/repos/{REPO}/releases?per_page=100"))
     req.setTransferTimeout(12000)
-    req.setRawHeader(b"User-Agent",b"RamanStudio/0.1.0")
+    req.setRawHeader(b"User-Agent",f"RamanStudio/{APP_VERSION}".encode())
     reply=w.update_request=w.update_manager.get(req)
     if manual:
         w.status.setText("正在向 GitHub 檢查 Studio 更新…")
@@ -50,27 +57,47 @@ def check(w,manual=True):
             if reply.error()!=QNetworkReply.NoError:
                 raise ValueError(reply.errorString())
             releases=json.loads(bytes(reply.readAll()))
-            tag=candidate(releases)
+            found=packages(releases)
+            if not found:
+                raise ValueError("找不到正式版 Windows 套件")
+            version,tag,release,asset=found[-1]
         except (ValueError,TypeError) as e:
             if manual:
                 QMessageBox.warning(parent,"檢查更新失敗","無法取得公開版本，請稍後重試。\n"+str(e)[:150])
                 w.status.setText("未能確認最新版")
             return
-        if manual:
-            w.status.setText("版本檢查完成")
-        if not tag:
+        if version<=CURRENT:
             if manual:
-                QMessageBox.information(parent,"RamanStudio V0.1.0","最近 100 筆發行紀錄中沒有較新的 RamanStudio Windows 版本。")
+                message=f"已是最新版本 {APP_VERSION_TAG}"
+                w.status.setText(message)
+                QMessageBox.information(parent,"RamanStudio",message)
             return
-        release=next(r for r in releases if isinstance(r,dict) and r.get("tag_name")==tag)
+        w.status.setText(f"有可用更新 {tag}")
+        if parent is not w and parent.objectName()!="ramanSettings":
+            return
+        packaged=getattr(sys,"frozen",False) and sys.platform=="win32"
         dialog=QMessageBox(parent)
-        from PySide6.QtCore import Qt
+        from PySide6.QtCore import Qt,QTimer
         dialog.setTextFormat(Qt.PlainText)
         dialog.setWindowTitle("有可用更新")
-        dialog.setText(f"{tag}   開啟官方下載頁？\n請另解壓到新資料夾並保留舊版。")
-        dialog.setInformativeText(str(release.get("body") or "請見版本頁面")[:480])
+        dialog.setText(f"目前版本 {APP_VERSION_TAG}，發現新版 {tag}。")
+        if packaged:
+            dialog.setInformativeText("要立即下載、驗證並自動更新嗎？更新後會重新啟動。"
+                                      "若有未儲存的變更，關閉前會先詢問。"
+                                      + ("目前的設定也會套用。" if parent is not w else ""))
+        else:
+            dialog.setInformativeText("原始碼模式無法自動更新。要開啟官方下載頁嗎？")
+        dialog.setDetailedText(str(release.get("body") or tag)[:4000])
         dialog.setStandardButtons(QMessageBox.Yes|QMessageBox.No)
-        if dialog.exec()==QMessageBox.Yes:
+        dialog.setDefaultButton(QMessageBox.No)
+        if dialog.exec()!=QMessageBox.Yes:
+            return
+        if packaged:
+            from .updater import install
+            if parent is not w:
+                parent.accept()
+            QTimer.singleShot(0,lambda:install(w,tag,asset))
+        else:
             url=f"https://github.com/{REPO}/releases/tag/{tag}"
             if not QDesktopServices.openUrl(QUrl(url)):
                 QMessageBox.information(parent,"下載頁",url)
