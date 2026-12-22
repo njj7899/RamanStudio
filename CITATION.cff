@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: Please cite the software version used in your analysis.
+title: RamanStudio
+authors:
+  - family-names: Lin
+    given-names: Shi-pei
+license: GPL-3.0-only
+version: 0.1.0
+repository-code: https://github.com/njj7899/RamanStudio

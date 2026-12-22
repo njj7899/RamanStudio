@@ -1,0 +1,2 @@
+-r requirements-m2.txt
+matplotlib==3.11.1

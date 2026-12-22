@@ -1,0 +1,17 @@
+name: Windows tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-desktop.txt -r requirements-m1-build.txt
+      - run: python -m pytest tests_desktop tests_m1 tests_m2 tests_m3 tests/test_normalization.py tests/test_readers.py
