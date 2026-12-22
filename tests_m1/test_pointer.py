@@ -38,17 +38,23 @@ def test_viewport(tmp_path):
     zoomed = w.view.viewRange()[0]
     assert zoomed[1]-zoomed[0] < before[1]-before[0]
 
-    def drag():
-        QTest.mousePress(area, Qt.LeftButton, Qt.NoModifier, center)
+    def drag(start):
+        # Move back from the toolbar before pressing so Qt delivers a fresh
+        # scene hover event even on offscreen Windows runners.
+        QTest.mouseMove(area, start, 40)
+        QTest.qWait(40)
+        QTest.mousePress(area, Qt.LeftButton, Qt.NoModifier, start)
         for step in range(1,6):
-            QTest.mouseMove(area, center + QPoint(step*26, step*15), 14)
-        QTest.mouseRelease(area, Qt.LeftButton, Qt.NoModifier, center + QPoint(130,75))
+            QTest.mouseMove(area, start + QPoint(step*26, step*15), 40)
+        QTest.mouseRelease(area, Qt.LeftButton, Qt.NoModifier, start + QPoint(130,75))
         app.processEvents()
 
-    drag()
+    drag(center)
     assert w.view.viewRange()[0][0] != zoomed[0]
-    w.rect.click()
-    drag()
+    QTest.mouseClick(w.rect, Qt.LeftButton)
+    assert w.rect.isChecked()
+    assert w.view.state["mouseMode"] == w.view.RectMode
+    drag(center - QPoint(60, 35))
     cropped = w.view.viewRange()[0]
     assert cropped[1]-cropped[0] < zoomed[1]-zoomed[0]
     QTest.mouseDClick(area, Qt.LeftButton, Qt.NoModifier, center)
