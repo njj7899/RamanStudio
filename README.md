@@ -2,7 +2,7 @@
 
 # RamanStudio · v0.1.1
 
-Developed by **Lin Shi-pei** · [中文操作指南](docs/使用說明.txt)
+Developed by **Lin Shi-pei** · [繁體中文使用說明｜安裝與更新](docs/使用說明.md)
 
 Windows desktop workspace for Raman spectroscopy. Import spectra, inspect processing stages, compare traces, annotate peaks and export figures. The current validation scope is the originating laboratory's instruments and synthetic samples. Compatibility with other instruments is unverified.
 
@@ -12,7 +12,7 @@ Windows desktop workspace for Raman spectroscopy. Import spectra, inspect proces
 
 ## Try the workflow
 
-Extract the Windows archive into a fresh folder. Open RamanStudio.exe and drag samples/S0.asc and S1.asc into the sample tree. Select a sample, configure processing, save a preset and apply it to checked samples. For intensity differences, open 製圖 → 標註 → 量測強度差 ΔY. See [繁體中文使用說明](docs/使用說明.txt).
+Extract the Windows archive into a fresh folder. Open RamanStudio.exe and drag samples/S0.asc and S1.asc into the sample tree. Select a sample, configure processing, save a preset and apply it to checked samples. For intensity differences, open 製圖 → 標註 → 量測強度差 ΔY. See [繁體中文使用說明](docs/使用說明.md).
 
 Range normalization divides each spectrum by its own interval maximum. Shared compression is a separate mode. Cropping uses raw X, while normalization uses the displayed X including horizontal shifts. The default intensity difference is the absolute difference of two selected intensities before vertical display offsets. Signed differences in either order are available. Manual positions use linear interpolation without extrapolation. Independently normalized results describe relative intensity, not detector counts.
 
