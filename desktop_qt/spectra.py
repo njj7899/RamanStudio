@@ -67,7 +67,7 @@ class Spectra(Projects):
             return
         methods={self.results[i].recipe.method for i in self.targets()}
         self.correct.setText(("混合" if len(methods)>1 else "AirPLS" if methods=={"airpls"} else "AsLS")+" 扣背景")
-        self.defaults.setText("重設背景參數")
+        self.defaults.setText("出廠參數")
         if methods=={"airpls"}:
             self.prob.setEnabled(False)
 

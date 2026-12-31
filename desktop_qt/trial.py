@@ -154,7 +154,10 @@ class Trial(AnalysisWindow):
             try:
                 if axis:
                     lo,hi=(float(f.text()) for f in fields[:2])
-                for _,curve in self.records:
+                curves=[c for _,c in self.records]
+                if hasattr(self,"catalog"):
+                    curves.extend(c for plot,c in self.catalog.lines if plot is self.plot)
+                for curve in curves:
                     if not curve.isVisible():
                         continue
                     if not axis:
@@ -177,6 +180,10 @@ class Trial(AnalysisWindow):
         buttons=row(box)
         button(buttons,"自動調整 X",lambda:fit_axis(0))
         button(buttons,"自動調整 Y",lambda:fit_axis(1))
+        if hasattr(self,"catalog"):
+            lock=QCheckBox("切換處理樹曲線時固定 Y 範圍")
+            lock.setChecked(getattr(self.catalog,"keep_y",False))
+            box.addWidget(lock)
         self.confirm(d, box, "套用")
         while d.exec():
             try:
@@ -192,6 +199,7 @@ class Trial(AnalysisWindow):
                 for j,value in enumerate(before[i]):
                     if fields[2*i+j].text()==f"{value:.12g}":
                         limits[j]=value
+            if hasattr(self,"catalog"):self.catalog.keep_y=lock.isChecked()
             self.view.setRange(xRange=x,yRange=y,padding=0)
             break
 

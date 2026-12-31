@@ -68,7 +68,8 @@ def check(w,manual=True):
             return
         if version<=CURRENT:
             if manual:
-                message=f"已是最新版本 {APP_VERSION_TAG}"
+                message=(f"已是最新版本 {APP_VERSION_TAG}" if version==CURRENT else
+                         f"目前版本 {APP_VERSION_TAG} 高於公開版 {tag}，無需更新。")
                 w.status.setText(message)
                 QMessageBox.information(parent,"RamanStudio",message)
             return

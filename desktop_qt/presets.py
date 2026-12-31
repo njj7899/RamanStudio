@@ -2,8 +2,8 @@
 import json
 from dataclasses import replace
 from pathlib import Path
-from PySide6.QtWidgets import (QComboBox,QCheckBox,QInputDialog,QLineEdit,
-    QMessageBox,QFileDialog,QMenu,QHBoxLayout)
+from PySide6.QtWidgets import (QComboBox,QCheckBox,QLineEdit,
+    QMessageBox,QFileDialog,QHBoxLayout)
 from .transfer import FIELDS,plan
 from .window import button,label
 from application.preview import Recipe
@@ -38,7 +38,16 @@ def summary(data):
     for k,v in data.items():
         if k=="normalization":
             from .modules import NORMALIZATIONS
-            rows.append("全圖歸一化 "+NORMALIZATIONS[v["method"]]+(" "+str(v["low"])+"–"+str(v["high"]) if "range" in v["method"] else ""))
+            rows.append("歸一化（本圖）"+NORMALIZATIONS[v["method"]]+(" "+str(v["low"])+"–"+str(v["high"]) if "range" in v["method"] else ""))
+        elif k=="smoothing":
+            from .spectra import SMOOTH
+            rows.append(SMOOTH[v])
+        elif k=="method":
+            rows.append("基線 "+("airPLS" if v=="airpls" else "AsLS"))
+        elif k=="lam":
+            rows.append(f"λ {v:,}")
+        elif k in ("x_min","x_max") and v is not None:
+            rows.append(f"{FIELDS[k]} {v} cm⁻¹")
         else:
             rows.append(FIELDS[k]+" "+("不限" if v is None else ("開" if v else "關") if isinstance(v,bool) else str(v)))
     return " · ".join(rows)
@@ -62,9 +71,14 @@ class Presets:
         self.box.setMinimumContentsLength(4)
         self.box.setMinimumWidth(68)
         bar.addWidget(self.box,1)
-        button(bar,"套用",lambda:w.guard(self.apply),"primary")
-        button(bar,"存預設",lambda:w.guard(self.save)).setToolTip("儲存目前樣品的處理預設")
-        button(line,"預設 ▾",self.menu).setToolTip("管理預設、複製及選擇性套用處理設定")
+        self.apply_button=button(bar,"套用",lambda:w.guard(self.apply),"primary")
+        self.store_button=button(bar,"存預設",lambda:w.guard(self.save))
+        self.store_button.setToolTip("儲存目前樣品的處理預設")
+        from .recipe_editor import manage
+        button(line,"管理預設",lambda:w.guard(lambda:manage(self)))
+        self.hint=label(w.modules.layout_box,"","soft")
+        self.hint.setWordWrap(True)
+        w.modules.layout_box.insertWidget(3,self.hint)
         self.box.currentIndexChanged.connect(self.describe)
         self.reload()
 
@@ -74,9 +88,37 @@ class Presets:
         self.box.addItems(sorted(self.data))
         if name:self.box.setCurrentText(name)
 
+    def load_file(self):
+        path,_=QFileDialog.getOpenFileName(self.w,"匯入預設","","JSON (*.json)")
+        if path:
+            f=Path(path)
+            if f.stat().st_size>65536:raise ValueError("預設檔過大")
+            self.write(f.stem,json.loads(f.read_text("utf8")))
+
+    def sync(self):
+        w=self.w
+        ready=not (w.job or w.pending or w.writing)
+        self.store_button.setEnabled(ready and w.samples.currentRow()>=0)
+        self.apply_button.setEnabled(ready and bool(w.targets()) and self.box.currentIndex()>0)
+        data=self.data.get(self.box.currentText()) if self.box.currentIndex()>0 else None
+        self.hint.setVisible(bool(data))
+        if data:
+            info=f"套用至 {len(w.targets())} 筆 · "+summary(data)
+            if "normalization" in data:info+="（影響整張圖）"
+            ids=list(w.targets())
+            short=[]
+            for i in ids:
+                x=w.records[i][0].x_raw
+                if (data.get("x_min") is not None and data["x_min"]<x[0]) or (data.get("x_max") is not None and data["x_max"]>x[-1]):
+                    short.append(str(i+1))
+            if short:info+="\n僅部分覆蓋 · 樣品 "+"、".join(short)
+            self.hint.setText(info)
+            self.hint.setToolTip("\n".join(f"{i+1} {w.records[i][0].metadata.display_name}" for i in ids))
+
     def describe(self):
         info=summary(self.data.get(self.box.currentText(),{}))
         self.box.setToolTip(info)
+        self.sync()
         if info:self.w.status.setText(info)
 
     def selected(self):
@@ -96,6 +138,7 @@ class Presets:
         temp.replace(self.path)
         self.data=new
         self.reload(name)
+        return True
 
     def save(self):
         w=self.w
@@ -113,7 +156,11 @@ class Presets:
         checks={}
         for k,v in values.items():
             c=checks[k]=QCheckBox(summary({k:v}))
-            c.setChecked(k!="normalization" or v["method"]!="none")
+            include={"x_min":r["x_min"] is not None,"x_max":r["x_max"] is not None,
+                     "p":r["enabled"] and r["method"]=="asls",
+                     "smoothing":r["smoothing"]!="none","window":"savgol" in r["smoothing"],
+                     "normalization":values["normalization"]["method"]!="none"}
+            c.setChecked(include.get(k,r["enabled"]))
             box.addWidget(c)
         w.confirm(d,box,"儲存")
         if d.exec():
@@ -132,48 +179,7 @@ class Presets:
         if partial or (norm and set(ids)!=set(w.visible_ids())):
             reason=("部分曲線僅涵蓋切割區間的一部分。\n" if partial else "")
             if norm:reason+="歸一化影響整張工作圖，其他處理僅影響目標樣品。\n"
-            if QMessageBox.question(w,"確認範圍",reason+"\n".join(rows[:8])+f"\n套用至 {len(ids)} 筆？",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)!=QMessageBox.Yes:return
+            if QMessageBox.question(w,"確認範圍",reason+"\n".join(sorted(rows,key=lambda s:"部分覆蓋" not in s)[:8])+f"\n套用至 {len(ids)} 筆？",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)!=QMessageBox.Yes:return
         w.modules.editing=False
         w.request(state)
         w.recipe_display=(w.generation,display,ids)
-
-    def menu(self):
-        w=self.w
-        m=QMenu(w)
-        def add(title,fn):
-            m.addAction(title,lambda:w.guard(fn))
-        add("選擇性套用到其他樣品…",w.copy_settings)
-        add("套用舊專案範本…",lambda:w.copy_settings(-2))
-        def copy():
-            i=w.samples.currentRow()
-            if i<0 or i>=len(w.results):raise ValueError("請選取樣品")
-            self.clip={k:vars(w.results[i].recipe)[k] for k in FIELDS}
-            w.status.setText("已複製切割、背景與平滑設定")
-        add("複製樣品處理設定",copy)
-        if hasattr(self,"clip"):add("貼至處理目標",lambda:self.apply(self.clip))
-        m.addSeparator()
-        def load():
-            path,_=QFileDialog.getOpenFileName(w,"匯入預設","","JSON (*.json)")
-            if path:
-                f=Path(path)
-                if f.stat().st_size>65536:raise ValueError("預設檔過大")
-                self.write(f.stem,json.loads(f.read_text("utf8")))
-        add("匯入預設…",load)
-        if self.box.currentIndex()>0:
-            key=self.selected()
-            data=self.data[key]
-            def rename(copy):
-                name,ok=QInputDialog.getText(w,"複製" if copy else "改名","新名稱",text=key)
-                if ok and name.strip() and name.strip()!=key:self.write(name.strip(),data,None if copy else key)
-            def remove():
-                if QMessageBox.question(w,"刪除預設","刪除 "+key+"？",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)==QMessageBox.Yes:self.write(None,None,key)
-            def export():
-                path,_=QFileDialog.getSaveFileName(w,"匯出預設","recipe.json","JSON (*.json)")
-                if path:Path(path).write_text(json.dumps(data,indent=2),"utf8")
-            add("查看參數",lambda:QMessageBox.information(w,key,summary(data)))
-            add("改名…",lambda:rename(False))
-            add("複製預設…",lambda:rename(True))
-            add("匯出預設…",export)
-            add("刪除預設…",remove)
-        from PySide6.QtGui import QCursor
-        m.exec(QCursor.pos())

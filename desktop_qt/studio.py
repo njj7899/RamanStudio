@@ -185,8 +185,8 @@ class Studio(QDialog):
         self.check("border","圖例框線",False)
         self.num("columns","圖例欄數",1,1,6,0)
         self.loc=QComboBox()
-        self.loc.addItems(["自動","左上","右上","左下","右下","手動位置"])
-        self.locations=["best","upper left","upper right","lower left","lower right"]
+        self.loc.addItems(["自動","左上","右上","左下","右下","手動位置","上方置中","下方置中"])
+        self.locations=["best","upper left","upper right","lower left","lower right",None,"upper center","lower center"]
         self.loc.setCurrentIndex(self.locations.index(self.anchor) if self.anchor in self.locations else 5)
         self.loc.currentIndexChanged.connect(self.queue)
         self.formbox.addRow("圖例位置",self.loc)
@@ -389,6 +389,7 @@ class Studio(QDialog):
 
     def num(self,key,name,default,lo,hi,digits):
         s=self.spin(lo,hi,digits)
+        if key in ("xtick","ytick"):s.setSpecialValueText("自動")
         s.setValue(self.w.paper.get(key,default))
         s.valueChanged.connect(self.queue)
         self.formbox.addRow(name,s)
@@ -917,7 +918,7 @@ class Studio(QDialog):
         p["legend_size"]=self.legend_size
         p["labels"]=deepcopy(self.labels)
         p["overrides"]=deepcopy(self.overrides)
-        p["loc"]=self.locations[self.loc.currentIndex()] if self.loc.currentIndex()<5 else (
+        p["loc"]=self.locations[self.loc.currentIndex()] if self.loc.currentIndex()!=5 else (
             self.anchor if isinstance(self.anchor,list) else [.03,.97])
         p["inset_pos"]=[p.pop(k)/100 for k in ("ix","iy","iw","ih")]
         p["inset"]=None

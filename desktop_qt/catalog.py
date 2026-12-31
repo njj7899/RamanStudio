@@ -130,6 +130,7 @@ class Catalog(QTreeWidget):
         self.w.changed()
 
     def reset_data(self):
+        self.keep_y=False
         if hasattr(self,'search'):
             self.search.clear()
 
@@ -343,8 +344,21 @@ class Catalog(QTreeWidget):
         self.signature=None
         if w.raw.isChecked() or w.inspect.isChecked():
             w.exit_compare()
+        bounds=w.view.viewRange()
         w.refresh()
         w.render()
+        if getattr(self,"keep_y",False):
+            w.view.setRange(xRange=bounds[0],yRange=bounds[1],padding=0)
+            a,b=bounds[0]
+            lo,hi=bounds[1]
+            curves=[w.records[i][1] for i in w.visible_ids()]
+            curves.extend(c for plot,c in self.lines if plot is w.plot)
+            for c in curves:
+                values=c.yData[(c.xData>=a)&(c.xData<=b)]
+                if len(values) and (values.min()<lo or values.max()>hi):
+                    w.status.setText("Y 已固定，部分資料超出視野。雙擊座標軸可自動調整 Y。")
+                    break
+            else:w.status.setText("切換曲線時固定 Y 範圍")
         w.changed()
         self.timer.start()
 
@@ -489,6 +503,8 @@ class Catalog(QTreeWidget):
             i=n.index
             add("來源紀錄與完整原檔…",lambda:self.source(i))
             add("編輯名稱與樣式…",lambda:self.edit_node(n))
+            if not n.stage or n.latest:
+                add("套用處理設定到其他樣品…",lambda:w.copy_settings(i))
             if len(self.selectedItems())>1:
                 add("選取曲線統一配色…",self.recolor)
                 add("以反白曲線建立圖表",self.curve_chart)

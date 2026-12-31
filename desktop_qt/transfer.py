@@ -21,6 +21,8 @@ def plan(w,targets,values,display=None):
         try:
             r.config().validate_or_raise()
             kept=x[r.retained(x)]
+            if "savgol" in r.smoothing and r.window>len(kept):
+                raise ValueError(f"切割後只有 {len(kept)} 點，SG 視窗需要 {r.window} 點")
             o=display or getattr(w,"display",None)
             from core.normalization import normalization_uses_range
             if o and normalization_uses_range(o.method) and not (((kept+o.shift(i))>=o.low)&((kept+o.shift(i))<=o.high)).any():
@@ -104,7 +106,7 @@ def select_batch(w):
 def transfer(w,source,reference=None):
     template_only=source==-2
     if template_only and not w.templates:
-        raise ValueError("先在「套用到其他樣品」填入範本名稱。")
+        raise ValueError("請右鍵點樣品，在「套用處理設定到其他樣品」填入範本名稱。")
     if source<0 and not template_only:
         raise ValueError("先點選來源樣品")
     d,box=w.form("套用指定設定")

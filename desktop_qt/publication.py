@@ -96,6 +96,10 @@ def draw_panel(ax,shot,style,small=False):
         uid=ids[t.number-1]
         s=style.get("lines",{}).get(uid,{})
         name=s.get("name") or t.name
+        if not s.get("name") and any(
+                other.details and other.details.get("root")==t.number and
+                other.details.get("stage")=="baseline" for other in shot.traces):
+            name+=" · 扣背景後"
         line,=ax.plot(t.x,t.shown,color=s.get("color",t.color),lw=s.get("width",shot.context["widths"][j]),
             label=name,ls=s.get("line","-"),marker=s.get("marker",""),markersize=s.get("ms",2.5),
             alpha=s.get("alpha",1),zorder=s.get("layer",2))
@@ -211,6 +215,22 @@ def arrange(ax,fig):
         if any(box.overlaps(other) for other in used[:i]):
             fig.conflicts.append("圖例、插圖或標註")
     curves=[line.get_path().transformed(line.get_transform()) for line in ax.lines if line.get_gid()]
+    title=ax.title
+    if title.get_text():
+        used.append(title.get_window_extent(renderer))
+    name=f"第 {fig.axes.index(ax)+1} 格" if ax in fig.axes else "插圖"
+    if legend:
+        box=legend.get_window_extent(renderer)
+        if any(path.intersects_bbox(box,filled=False) for path in curves):
+            fig.conflicts.append(name+"圖例壓線")
+        if not ax.bbox.contains(*box.min) or not ax.bbox.contains(*box.max):
+            fig.conflicts.append(name+"圖例超出圖框")
+        if title.get_text() and box.overlaps(used[-1]):
+            fig.conflicts.append(name+"圖例與標題重疊")
+    for box in used+[ax.get_tightbbox(renderer)]:
+        if box is not None and (not fig.bbox.contains(*box.min) or not fig.bbox.contains(*box.max)):
+            fig.conflicts.append(name+"超出紙面")
+            break
     if ax.source_box:
         curves.extend(link.get_path().transformed(link.get_transform())
                       for link in ax.source_box.connectors if link.get_visible())
@@ -268,7 +288,7 @@ def figure(shots,style,dpi=120,interactive=False):
                 continue
             shot=shots[j]
             opts=style if not j else dict(style,**{k:v for k,v in shot.context["paper"].items()
-                if k in ("loc","legend","border","inset_pos","xtick","ytick","grid","marks")})
+                if k in ("loc","legend","columns","border","inset_pos","xtick","ytick","grid","marks")})
             if j:
                 if not style["sharex"]:
                     opts["xtick"]=shot.context["paper"].get("xtick",0)

@@ -311,7 +311,9 @@ class Proof(QLabel):
             s.labels=changes["labels"]
         if "loc" in changes:
             s.anchor=changes["loc"]
-            s.loc.setCurrentIndex(5)
+            s.loc.setCurrentIndex(s.locations.index(s.anchor) if s.anchor in s.locations else 5)
+        if "columns" in changes:
+            s.opts["columns"].setValue(changes["columns"])
         if "objects" in changes:
             s.main_objects=changes["objects"]
             s.refresh_objects()
@@ -841,13 +843,24 @@ class Proof(QLabel):
     def menu(self,e,ax,kind,key):
         s=self.studio
         menu=QMenu(self)
+        choices={}
+        if kind=="legend":
+            places=menu.addMenu("本格圖例位置")
+            for i,loc in enumerate(s.locations):
+                if loc:choices[places.addAction(s.loc.itemText(i))]=dict(loc=loc)
+            cols=menu.addMenu("本格圖例欄數")
+            for n in range(1,7):choices[cols.addAction(f"{n} 欄")]=dict(columns=n)
         if kind=="area":
             reset=menu.addAction("恢復本面板所有峰標與自動位置")
             add=menu.addAction("在此加文字…")
+            show=menu.addAction("顯示本格圖例") if not ax.get_legend() else None
             act=menu.exec(e.globalPosition().toPoint())
             if not act:
                 return
-            if act==add:
+            if act==show:
+                self.remember()
+                self.store(ax,legend=True)
+            elif act==add:
                 text,ok=QInputDialog.getText(self,"文字","內容")
                 if not ok or not text:
                     return
@@ -891,7 +904,7 @@ class Proof(QLabel):
             elif kind=="note":
                 self.store(ax,objects=[o for i,o in enumerate(ax.paper["objects"]) if i!=key])
             elif kind=="legend":
-                self.store(ax,legend=False)
+                self.store(ax,**choices.get(act,dict(legend=False)))
             else:
                 self.detail(ax,key,inset=None)
         s.preview()

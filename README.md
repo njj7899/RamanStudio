@@ -1,12 +1,12 @@
 <img src="assets/RamanStudio.png" width="96" alt="RamanStudio">
 
-# RamanStudio · v0.1.1
+# RamanStudio · v0.2.0
 
-Developed by **Lin Shi-pei** · [繁體中文使用說明｜安裝與更新](docs/使用說明.md)
+Developed by **Lin Shi-pei** · [繁體中文使用說明｜安裝與更新](docs/使用說明.md) · [更新紀錄](CHANGELOG.md)
 
 Windows desktop workspace for Raman spectroscopy. Import spectra, inspect processing stages, compare traces, annotate peaks and export figures. The current validation scope is the originating laboratory's instruments and synthetic samples. Compatibility with other instruments is unverified.
 
-[Download Windows x64](https://github.com/njj7899/RamanStudio/releases/download/v0.1.1/RamanStudio-v0.1.1-Windows-x64.zip) · [SHA-256](https://github.com/njj7899/RamanStudio/releases/download/v0.1.1/RamanStudio-v0.1.1-Windows-x64.zip.sha256)
+[Download Windows x64](https://github.com/njj7899/RamanStudio/releases/download/v0.2.0/RamanStudio-v0.2.0-Windows-x64.zip) · [SHA-256](https://github.com/njj7899/RamanStudio/releases/download/v0.2.0/RamanStudio-v0.2.0-Windows-x64.zip.sha256)
 
 ![Two synthetic Raman spectra after baseline subtraction](docs/workspace.png)
 
@@ -18,7 +18,7 @@ Range normalization divides each spectrum by its own interval maximum. Shared co
 
 ## Updates and privacy
 
-Choose 設定 → 立即檢查更新 or 工具 → 檢查更新 to check GitHub Releases. Startup checks are optional and off by default. Windows v0.1.1 and later ask before downloading, checking the GitHub asset SHA-256 and package manifest, replacing the portable application and restarting. Use a writable local folder. Close other copies first. The old program files remain under .RamanStudio-update-*/backup for recovery. A failed startup triggers a rollback attempt. v0.1.0 users must manually download and extract v0.1.1 once. Project archives can embed original files and metadata.
+Choose 設定 → 立即檢查更新 or 工具 → 檢查更新 to check GitHub Releases. Startup checks are optional and off by default. Windows v0.1.1 and later ask before downloading, checking the GitHub asset SHA-256 and package manifest, replacing the portable application and restarting. Use a writable local folder. Close other copies first. The old program files remain under .RamanStudio-update-*/backup for recovery. A failed startup triggers a rollback attempt. v0.1.0 users must manually download and extract the latest ZIP once. Project archives can embed original files and metadata.
 
 ## Development on Windows
 

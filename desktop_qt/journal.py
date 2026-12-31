@@ -2,7 +2,7 @@
 from copy import deepcopy
 from dataclasses import dataclass, replace
 from PySide6.QtCore import QObject, QTimer, QEvent, Qt
-from PySide6.QtWidgets import QApplication, QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox
+from PySide6.QtWidgets import QApplication, QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox, QComboBox, QSlider
 
 
 def detach(project):
@@ -58,6 +58,14 @@ class Journal(QObject):
 
     def eventFilter(self, obj, e):
         t = e.type()
+        # Leave the wheel to the containing scroll area, even with keyboard focus.
+        if t == QEvent.Wheel and isinstance(obj, (QComboBox, QAbstractSpinBox, QSlider)):
+            parent = obj.parentWidget()
+            while parent is not None:
+                if parent is self.w:
+                    e.ignore()
+                    return True
+                parent = parent.parentWidget()
         if t not in (QEvent.MouseButtonPress, QEvent.MouseButtonRelease, QEvent.KeyPress):
             return False
         if self.replaying or not hasattr(obj, "window") or obj.window() != self.w:

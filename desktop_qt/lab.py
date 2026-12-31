@@ -30,7 +30,8 @@ from .selection import Selection
 class Lab(Selection,Notebook,Annotations,Library,Comparison,Spectra):
     def __init__(self,root=None):
         super().__init__(root)
-        self.edition.setText("V0.1.1 測試版")
+        from core.version import APP_VERSION
+        self.edition.setText(f"V{APP_VERSION} 測試版")
         from .preferences import load,configure
         self.preferences=load(self)
         self.autosave.setInterval(self.preferences["delay"])
@@ -84,6 +85,13 @@ class Lab(Selection,Notebook,Annotations,Library,Comparison,Spectra):
         self.completed.connect(self.journal.flush)
         self.applied.connect(self.journal.flush)
         self.view.sigRangeChangedManually.connect(self.end_zoom)
+        self.sync()
+
+    def stop(self):
+        if hasattr(self,"modules") and self.modules.tune.drag is not None:
+            self.modules.tune.cancel()
+            return
+        super().stop()
 
     def history_step(self,action):
         self.journal.step(action=="redo")
@@ -120,6 +128,7 @@ class Lab(Selection,Notebook,Annotations,Library,Comparison,Spectra):
                 return
         super().closeEvent(event)
         if event.isAccepted():
+            self.modules.tune.close()
             from PySide6.QtWidgets import QApplication
             QApplication.instance().removeEventFilter(self.journal)
             self.journal.replaying=True
@@ -138,6 +147,12 @@ class Lab(Selection,Notebook,Annotations,Library,Comparison,Spectra):
             self.selection_count()
         if hasattr(self,"modules"):
             self.modules.sync()
+        if hasattr(self,"recipes_ui"):
+            if not self.records and not self.job and not self.closing:
+                self.panel.setEnabled(True)
+            for widget in self.modules.sections:
+                widget.setEnabled(bool(self.records))
+            self.recipes_ui.sync()
         if hasattr(self,"catalog") and self.catalog.lines and not (self.job or self.pending or self.restoring):
             self.send.setEnabled(True)
             self.copy_plot.setEnabled(True)
@@ -175,6 +190,7 @@ class Lab(Selection,Notebook,Annotations,Library,Comparison,Spectra):
         super().render(fit_y)
         if hasattr(self,"catalog"):
             self.catalog.draw(fit_y)
+            self.modules.refresh_guides()
 
     def reset_session(self):
         if hasattr(self,"journal") and not (self.journal.replaying or getattr(self,"switching",False)):

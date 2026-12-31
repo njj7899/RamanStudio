@@ -353,7 +353,8 @@ class Viewer(QMainWindow):
 
     def refresh(self):
         size = len(self.records)
-        count = sum(curve.isVisible() for _, curve in self.records)
+        # The tree can change checks with signals blocked before curves redraw.
+        count = sum(self.samples.item(i).checkState()==CHECK for i in range(size))
         self.count.setText(f"顯示 {count} / {size}")
         self.stack.setCurrentIndex(int(count > 0))
         self.mode.setText("原始疊圖" if count > 1 else "原始光譜")

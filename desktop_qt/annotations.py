@@ -651,6 +651,23 @@ class Annotations:
         dots=chart.plot.plot([],[],pen=None,symbol="o",symbolSize=9,symbolBrush="#e35a17",symbolPen="w")
         summary=label(box,"","soft")
         controls=row(box)
+        from PySide6.QtWidgets import QSlider
+        from PySide6.QtCore import QSignalBlocker
+        height_pct=self.number(controls,"高度門檻",0,100,6,.1)
+        height_pct.setSuffix(" %")
+        height_pct.setValue(cfg.height_fraction*100)
+        height_pct.setObjectName("peak_percent")
+        slide=QSlider(Qt.Horizontal)
+        slide.setRange(0,1000)
+        slide.setValue(round(height_pct.value()*10))
+        controls.addWidget(slide,1)
+        label(controls,"只留強峰")
+        def show_height(value):
+            with QSignalBlocker(slide):
+                slide.setValue(round(value*10))
+        height_pct.valueChanged.connect(show_height)
+        slide.valueChanged.connect(lambda v:height_pct.setValue(v/10))
+        controls=row(box)
         prominence=self.number(controls,"突出度比例",0,1,6,.001)
         prominence.setValue(cfg.prominence_fraction)
         distance=self.number(controls,"最小距離 cm⁻¹",.01,1e5,2,1)
@@ -674,7 +691,7 @@ class Annotations:
             a=int(x.searchsorted(lo))
             b=int(x.searchsorted(hi,side="right"))
             frame=detect_peaks(x[a:b],r.intensity[a:b],replace(cfg,
-                prominence_fraction=prominence.value(),minimum_distance_cm=distance.value(),
+                height_fraction=height_pct.value()/100,prominence_fraction=prominence.value(),minimum_distance_cm=distance.value(),
                 max_label_peaks=limit.value()))
             for peak,height,_ in frame.itertuples(index=False,name=None):
                 # Core reports rounded X. Recover the measurement index, including fine grids.
@@ -684,16 +701,16 @@ class Annotations:
                 if hits:
                     indices.append(min(hits,key=lambda k:abs(x[k]-peak)))
             dots.setData(x[indices],r.intensity[indices])
-            summary.setText(f"{lo:.6g} – {hi:.6g} cm⁻¹    ·    {len(indices)} 個候選峰")
+            summary.setText(f"高度 {height_pct.value():g}% · 計算範圍 {lo:.6g} – {hi:.6g} cm⁻¹    ·    {len(indices)} 個候選峰")
             table.setEnabled(bool(indices))
             apply.setEnabled(bool(indices))
         def select(pair):
             limits[:]=pair
             preview()
-        chart.range_button(select)
+        chart.range_button(select,"只在選區尋峰")
         chart.full.clicked.connect(lambda:select((float(x[0]),float(x[-1]))))
         chart.current.clicked.connect(lambda:select(chart.limits))
-        for control in (prominence,distance,limit):
+        for control in (height_pct,prominence,distance,limit):
             control.valueChanged.connect(preview)
         preview()
         action=d.exec()

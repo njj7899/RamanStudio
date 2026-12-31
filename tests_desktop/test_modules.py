@@ -94,7 +94,9 @@ def test_axis_independence(viewer):
     def edit():
         d=QApplication.activeModalWidget()
         try:
-            checks.append(not d.findChildren(QCheckBox))
+            # Only an explicit Y hold for stage changes. Editing X must never enable it.
+            boxes=d.findChildren(QCheckBox)
+            checks.append([(b.text(),b.isChecked()) for b in boxes]==[("切換處理樹曲線時固定 Y 範圍",False)])
             from PySide6.QtWidgets import QLineEdit
             assert not any("500" in b.text() for b in d.findChildren(QPushButton))
             lo,hi=d.findChildren(QLineEdit)[:2]
@@ -106,6 +108,7 @@ def test_axis_independence(viewer):
     w.axes.click()
     assert checks==[True]
     assert w.view.viewRange()==[[500,700],before]
+    assert not w.catalog.keep_y
     def adjust():
         d=QApplication.activeModalWidget()
         try:
